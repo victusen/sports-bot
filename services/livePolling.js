@@ -1,6 +1,6 @@
 import { endpoints, filters } from '../utils/config.js';
 import { fetchText } from './flashscore.js';
-import { parseLiveEvents, groupSubstitutions } from './liveEvents.js';
+import { parseLiveEvents, groupSubstitutions, parseMatchStatus } from './liveEvents.js';
 import { buildPostsForEvents, buildPostsForSubstitutions } from './livePostBuilder.js';
 import { enqueuePost } from './postQueue.js';
 
@@ -18,7 +18,13 @@ export function startLivePolling(fixture) {
   let timer;
   let polling = false;
   let pollCount = 0;
-  const MAX_POLLS = 15;
+  const MAX_POLLS = 120; // safe max safeguard
+
+  // Mutable live score state
+  const liveScore = {
+    homeScore: fixture.homeScore !== '' ? fixture.homeScore : '0',
+    awayScore: fixture.awayScore !== '' ? fixture.awayScore : '0'
+  };
 
   async function pollFixture() {
     if (polling) {
@@ -34,6 +40,17 @@ export function startLivePolling(fixture) {
         endpoints.incidents(fixture.id)
       );
 
+      // Parse match status and periods
+      const statusResult = parseMatchStatus(rawData);
+      console.log(`[live status] ${fixture.home} vs ${fixture.away} (Id=${fixture.id}) -> Detected status: ${statusResult.status}`);
+
+      // If finished, postponed, or cancelled, stop polling immediately
+      if (['finished', 'postponed', 'cancelled'].includes(statusResult.status)) {
+        console.log(`[live polling stopped] Match status is '${statusResult.status}': ${fixture.home} vs ${fixture.away} (${fixture.id})`);
+        if (timer) clearInterval(timer);
+        return;
+      }
+
       const events = parseLiveEvents(
         rawData,
         fixture
@@ -48,7 +65,7 @@ export function startLivePolling(fixture) {
         return true;
       });
 
-      console.log(`[live poll summary] ${fixture.home} vs ${fixture.away} (Id=${fixture.id}) [Poll ${pollCount}/${MAX_POLLS}] -> Total parsed events: ${events.length}, New events this poll: ${newEvents.length}`);
+      console.log(`[live poll summary] ${fixture.home} vs ${fixture.away} (Id=${fixture.id}) [Poll ${pollCount}] -> Total parsed events: ${events.length}, New events this poll: ${newEvents.length}`);
 
       if (newEvents.length > 0) {
         // Filter events involving watched team(s)
@@ -64,45 +81,53 @@ export function startLivePolling(fixture) {
           event => event.type === 'goal'
         );
 
+        // Update live score from latest goal event if available
+        for (const goal of goals) {
+          if (goal.homeScore !== '') liveScore.homeScore = goal.homeScore;
+          if (goal.awayScore !== '') liveScore.awayScore = goal.awayScore;
+        }
+
         const substitutions = watchedNewEvents.filter(
-          event =>
-            event.type === 'substitution-in' ||
-            event.type === 'substitution-out'
+          event => event.type === 'substitution-group'
         );
 
         const substitutionGroups =
-          groupSubstitutions(substitutions);
+          groupSubstitutions(substitutions, fixture);
 
-        console.log(`[live events breakdown] ${fixture.home} vs ${fixture.away} -> Goals: ${goals.length}, Substitution Groups: ${substitutionGroups.length}`);
+        console.log(`[live events breakdown] ${fixture.home} vs ${fixture.away} -> Goals: ${goals.length}, Substitution Groups: ${substitutionGroups.length}, Current Score: ${liveScore.homeScore}-${liveScore.awayScore}`);
 
         const goalPosts = buildPostsForEvents(
           goals,
-          fixture
+          { ...fixture, homeScore: liveScore.homeScore, awayScore: liveScore.awayScore }
         );
 
         const substitutionPosts =
           buildPostsForSubstitutions(
             substitutionGroups,
             fixture,
-            {
-              homeScore: fixture.homeScore,
-              awayScore: fixture.awayScore
-            }
+            liveScore
           );
 
         for (const post of [
           ...goalPosts,
           ...substitutionPosts
         ]) {
-          enqueuePost(post);
+          const matchedGoal = goals.find(g => `goal-${fixture.id}-${g.eventId}` === post.eventId);
+          const matchedSub = substitutionGroups.find(s => s.eventId === post.eventId);
+          const eventTeam = matchedGoal ? matchedGoal.team : (matchedSub ? matchedSub.team : '');
+
+          if (eventTeam && !isWatchedTeam(eventTeam, watchedTeams)) {
+            console.log(`[server log only - unwatched team event] Not sending to Facebook. Post string:\n${post.message}`);
+          } else {
+            enqueuePost(post);
+          }
         }
       }
 
-      if (/finished/i.test(rawData) || pollCount >= MAX_POLLS) {
-        clearInterval(timer);
-
+      if (pollCount >= MAX_POLLS) {
+        if (timer) clearInterval(timer);
         console.log(
-          `[live polling stopped] Match finished or max polls reached (${pollCount}/${MAX_POLLS}): ${fixture.home} vs ${fixture.away} (${fixture.id})`
+          `[live polling stopped] Max polls reached (${pollCount}/${MAX_POLLS}): ${fixture.home} vs ${fixture.away} (${fixture.id})`
         );
       }
     } catch (error) {
@@ -114,14 +139,13 @@ export function startLivePolling(fixture) {
     }
   }
 
-  // Fetch once immediately after kickoff.
-  pollFixture();
-
-  // Then fetch every 8 minutes.
+  // Then start interval first, then poll immediately
   timer = setInterval(
     pollFixture,
     8 * 60 * 1000
   );
+
+  pollFixture();
 
   return timer;
 }

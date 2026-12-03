@@ -1,3 +1,28 @@
+export function cleanPlayerName(name) {
+  if (!name) return '';
+  // Split by whitespace or commas if any
+  const parts = name.trim().split(/\s+/);
+  // Filter out single-letter initials (with or without dot, e.g. "A." or "G")
+  const cleanParts = parts.filter(part => !/^[A-Za-z]\.?$/.test(part));
+  
+  if (cleanParts.length > 0) {
+    return cleanParts.join(' ');
+  }
+  return name;
+}
+
+export function formatMinute(minute) {
+  if (!minute) return '';
+  const cleanMin = String(minute).replace(/'/g, '').trim();
+  return `(${cleanMin}')`;
+}
+
+export function buildKickoffPost({ home, away, homeScore, awayScore }) {
+  const hScore = homeScore !== '' ? homeScore : '0';
+  const aScore = awayScore !== '' ? awayScore : '0';
+  return `🚩 Kick off: ${home} ${hScore}-${aScore} ${away}\n\n📱 Follow Player of the Match`;
+}
+
 export function buildGoalPost({
   home,
   away,
@@ -8,19 +33,22 @@ export function buildGoalPost({
   assist,
   ownGoal
 }) {
-  const scorerText = ownGoal
-    ? `(Own goal) ${scorer}`
-    : scorer;
+  const cleanedScorer = cleanPlayerName(scorer);
+  const cleanedAssist = cleanPlayerName(assist);
+  const minText = formatMinute(minute);
 
-  const assistText = assist
-    ? `\nAssist: ${assist}`
+  const scorerText = ownGoal
+    ? `(Own goal) ${cleanedScorer}`
+    : cleanedScorer;
+
+  const assistLine = cleanedAssist
+    ? `\n🎯 Assist: ${cleanedAssist}`
     : '';
 
   return (
-    `🔴 LIVE: ${home} ${homeScore}-${awayScore} ${away}\n\n` +
-    `⚽ Goal: ${scorerText}${assistText}\n` +
-    `⏱️ ${minute}'\n\n` +
-    `📱 Follow Player Of The Match`
+    `🚩 Live: ${home} ${homeScore}-${awayScore} ${away}\n\n` +
+    `⚽ Goal: ${scorerText} ${minText}${assistLine}\n\n` +
+    `📱 Follow Player of the Match`
   );
 }
 
@@ -34,12 +62,19 @@ export function buildSubstitutionPost({
   playersIn,
   playersOut
 }) {
+  const minText = formatMinute(minute);
+  const inText = playersIn.length > 0 ? playersIn.map(p => cleanPlayerName(p)).join(', ') : 'None';
+  const outText = playersOut.length > 0 ? playersOut.map(p => cleanPlayerName(p)).join(', ') : 'None';
+
   return (
-    `🔴 LIVE: ${home} ${homeScore}-${awayScore} ${away}\n\n` +
-    `🔄 Substitution: ${team}\n` +
-    `In: ${playersIn.join(', ')}\n` +
-    `Out: ${playersOut.join(', ')}\n` +
-    `⏱️ ${minute}'\n\n` +
-    `📱 Follow Player Of The Match`
+    `🚩 Subs: ${home} ${homeScore}-${awayScore} ${away}\n\n` +
+    `⬇️ Out: ${outText} ${minText}\n` +
+    `⬆️ In: ${inText}\n` +
+    `${team}\n\n` +
+    `📱 Follow Player of the Match`
   );
+}
+
+export function buildLineupPost({ home, away }) {
+  return `🚩 Line up for ${home} - ${away} is ready,\n\nSee MatchCorner>>`;
 }

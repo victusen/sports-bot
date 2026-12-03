@@ -33,7 +33,6 @@ export function enqueuePost(post) {
 
 function movePendingPostsToSendingQueue() {
   if (pendingPosts.length === 0) {
-    console.log('[queue sweep] Empty');
     return;
   }
 
@@ -70,8 +69,10 @@ async function sendOnePost() {
     );
   } else {
     console.error(
-      `[queue send] Failed: ${post.eventId} - ${result.message}`
+      `[queue send] Failed: ${post.eventId} - ${result.message}. Retrying by putting back in sending queue.`
     );
+    // Put back at the front of sending queue for retry
+    sendingPosts.unshift(post);
   }
 }
 

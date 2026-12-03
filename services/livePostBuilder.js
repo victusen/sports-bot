@@ -11,8 +11,9 @@ export function buildPostsForEvents(
 
   for (const event of events) {
     if (event.type === 'goal') {
+      const stableId = `goal-${fixture.id}-${event.eventId}`;
       posts.push({
-        eventId: event.eventId,
+        eventId: stableId,
         type: 'goal',
         fixtureId: fixture.id,
         message: buildGoalPost({
