@@ -18,7 +18,7 @@ export function startLivePolling(fixture) {
   let timer;
   let polling = false;
   let pollCount = 0;
-  const MAX_POLLS = 120; // safe max safeguard
+  const MAX_POLLS = 15; // capped at 15 polls max
 
   // Mutable live score state
   const liveScore = {
