@@ -18,7 +18,7 @@ export function startLivePolling(fixture) {
   let timer;
   let polling = false;
   let pollCount = 0;
-  const MAX_POLLS = 15; // capped at 15 polls max
+  const MAX_POLLS = 25; // capped at 25 polls max
 
   // Mutable live score state
   const liveScore = {
@@ -51,8 +51,8 @@ export function startLivePolling(fixture) {
         return;
       }
 
-      // Check for finished status only on poll counts 13 to 15 (or if max reached/finished)
-      if (pollCount >= 13 && pollCount <= 15) {
+      // Check for finished status only on poll counts 13 to 25 (or if max reached/finished)
+      if (pollCount >= 13 && pollCount <= 25) {
         if (['finished'].includes(statusResult.status)) {
           console.log(`[live polling stopped] Match status is 'finished' at poll ${pollCount}: ${fixture.home} vs ${fixture.away} (${fixture.id})`);
           if (timer) clearInterval(timer);
