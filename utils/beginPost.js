@@ -2,12 +2,19 @@ import schedule from 'crondis';
 import { postToFacebook } from '../services/facebook.js';
 import { startLivePolling } from '../services/livePolling.js';
 import { enqueuePost } from '../services/postQueue.js';
-import { buildKickoffPost, buildLineupPost } from '../services/postTemplates.js';
 
 function toCrondisUtcTime(unixSeconds) {
   return new Date(unixSeconds * 1000)
     .toISOString()
     .slice(0, 16) + 'Z';
+}
+
+function buildKickoffPost(fixture) {
+  return `🔴 MATCH STARTING: ${fixture.home} vs ${fixture.away}\n\nLeague: ${fixture.league}\nKickoff at ${fixture.kickoffDeviceTime}\n\n📱 Follow Player Of The Match`;
+}
+
+function buildLineupPost(fixture) {
+  return `🚩 Line ups for ${fixture.home} Vs ${fixture.away} are available,\n\nCheck MatchCorner>>>`;
 }
 
 export function scheduleKickoffPost(fixtures) {
@@ -35,28 +42,29 @@ export function scheduleKickoffPost(fixtures) {
       fixture.kickoffUnix
     );
 
-    // Lineup time: 75 minutes before kickoff
-    const lineupUnix = fixture.kickoffUnix - (75 * 60);
+    // lineupTime: 1 hr 12 mins before kickoff (72 minutes = 72 * 60 * 1000 ms)
+    const lineupUnix = fixture.kickoffUnix - (72 * 60);
+    const lineupMs = lineupUnix * 1000;
     const lineupUtc = toCrondisUtcTime(lineupUnix);
     fixture.lineupTime = lineupUtc;
 
     console.log(`[fixture]: ${fixture.home} vs ${fixture.away}, lineup ready, Id=${fixture.id}`);
     console.log(`[CRON JOB] kick off: ${fixture.home} - ${fixture.away} set, Id=${fixture.id} >>> kickoff at ${kickoffUtc}`);
 
-    const kickoffMessage = buildKickoffPost({
-      home: fixture.home,
-      away: fixture.away,
-      homeScore: fixture.homeScore,
-      awayScore: fixture.awayScore
-    });
+    const kickoffMessage = buildKickoffPost(fixture);
+    const lineupMessage = buildLineupPost(fixture);
 
-    const lineupMessage = buildLineupPost({
-      home: fixture.home,
-      away: fixture.away
-    });
-
-    // Schedule Lineup Job (if in future)
-    if ((lineupUnix * 1000) > now) {
+    // Check if lineup time has passed, but kickoff time has not yet reached
+    if (lineupMs <= now && kickoffMs > now) {
+      console.log(`[lineup catch-up] Lineup time has already passed for ${fixture.home} vs ${fixture.away} (Id=${fixture.id}), posting lineup immediately.`);
+      enqueuePost({
+        eventId: `lineup-${fixture.id}`,
+        type: 'lineup',
+        fixtureId: fixture.id,
+        message: lineupMessage
+      });
+    } else if (lineupMs > now) {
+      // Schedule Lineup Job (if in future)
       schedule(
         lineupUtc,
         'once',
@@ -88,24 +96,16 @@ export function scheduleKickoffPost(fixtures) {
           const result =
             await postToFacebook(kickoffMessage);
 
-          if (result.success) {
-            console.log(
-              `[facebook posted successfully] Kickoff post for ${fixture.home} vs ${fixture.away} - Result: ${JSON.stringify(result)}`
-            );
-            // Start live polling after kickoff post goes out successfully
-            startLivePolling(fixture);
-          } else {
-            console.error(
-              `[facebook error] Kickoff post failed for ${fixture.home} vs ${fixture.away}: ${result.message}`
-            );
-            // Even if Facebook fails, we should still start polling to ensure live events are tracked
-            startLivePolling(fixture);
-          }
+          console.log(
+            `[facebook posted successfully] Kickoff post for ${fixture.home} vs ${fixture.away} - Result: ${JSON.stringify(result)}`
+          );
+
+          // Start live polling after kickoff post goes out
+          startLivePolling(fixture);
         } catch (error) {
           console.error(
             `[facebook error] ${error.message}`
           );
-          startLivePolling(fixture);
         }
       }
     );

@@ -44,11 +44,20 @@ export function startLivePolling(fixture) {
       const statusResult = parseMatchStatus(rawData);
       console.log(`[live status] ${fixture.home} vs ${fixture.away} (Id=${fixture.id}) -> Detected status: ${statusResult.status}`);
 
-      // If finished, postponed, or cancelled, stop polling immediately
-      if (['finished', 'postponed', 'cancelled'].includes(statusResult.status)) {
+      // Always check for postponed or cancelled games regardless of poll count
+      if (['postponed', 'cancelled'].includes(statusResult.status)) {
         console.log(`[live polling stopped] Match status is '${statusResult.status}': ${fixture.home} vs ${fixture.away} (${fixture.id})`);
         if (timer) clearInterval(timer);
         return;
+      }
+
+      // Check for finished status only on poll counts 13 to 15 (or if max reached/finished)
+      if (pollCount >= 13 && pollCount <= 15) {
+        if (['finished'].includes(statusResult.status)) {
+          console.log(`[live polling stopped] Match status is 'finished' at poll ${pollCount}: ${fixture.home} vs ${fixture.away} (${fixture.id})`);
+          if (timer) clearInterval(timer);
+          return;
+        }
       }
 
       const events = parseLiveEvents(

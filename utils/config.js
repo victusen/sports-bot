@@ -27,7 +27,7 @@ export const filters = {
     'Chelsea',
     'Manchester Utd',
     'Tottenham',
-    // 'Fulham',
+    'Fulham',
     'Barcelona',
     'Real Madrid',
     'Atl. Madrid',
