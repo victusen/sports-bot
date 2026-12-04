@@ -272,6 +272,38 @@ function startPingLoop() {
   console.log('[ping] Ping loop started: every 8 minutes');
 }
 
-startKeepAliveServer()
-startPingLoop()
+function getNext7AmUtcIso() {
+  const now = new Date();
+  const next7Am = new Date(Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+    7, 0, 0, 0
+  ));
+  // If 7 AM UTC has already passed today, schedule for tomorrow at 7 AM UTC
+  if (now.getTime() >= next7Am.getTime()) {
+    next7Am.setUTCDate(next7Am.getUTCDate() + 1);
+  }
+  return next7Am.toISOString().slice(0, 16) + 'Z';
+}
+
+function scheduleDailyMain() {
+  const nextRunIso = getNext7AmUtcIso();
+  console.log(`[cron] Scheduling next daily main() run for ${nextRunIso}`);
+
+  schedule(
+    nextRunIso,
+    'once',
+    async () => {
+      console.log(`[cron] Triggering daily 7 AM UTC main() execution...`);
+      await main();
+      // Re-schedule for the next day
+      scheduleDailyMain();
+    }
+  );
+}
+
+startKeepAliveServer();
+startPingLoop();
 main();
+scheduleDailyMain();
