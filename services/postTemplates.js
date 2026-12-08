@@ -76,5 +76,5 @@ export function buildSubstitutionPost({
 }
 
 export function buildLineupPost({ home, away }) {
-  return `🚩 Line up for ${home} - ${away} is ready,\n\nSee MatchCorner>>`;
+  return `🚩 Line ups for ${home} - ${away} are ready\n\nCheck @MatchCorner`;
 }

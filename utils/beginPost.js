@@ -10,11 +10,11 @@ function toCrondisUtcTime(unixSeconds) {
 }
 
 function buildKickoffPost(fixture) {
-  return `🔴 MATCH STARTING: ${fixture.home} vs ${fixture.away}\n\nLeague: ${fixture.league}\nKickoff at ${fixture.kickoffDeviceTime}\n\n📱 Follow Player Of The Match`;
+  return `🚩 Kick off: ${fixture.home} - ${fixture.away}`;
 }
 
 function buildLineupPost(fixture) {
-  return `🚩 Line ups for ${fixture.home} Vs ${fixture.away} are available,\n\nCheck MatchCorner>>>`;
+  return `🚩 Line ups for ${fixture.home} - ${fixture.away} are ready\n\nCheck @MatchCorner`;
 }
 
 export function scheduleKickoffPost(fixtures) {
