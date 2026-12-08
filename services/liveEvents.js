@@ -158,33 +158,71 @@ export function groupSubstitutions(events, fixture) {
 
   const subEvents = events.filter(e => e.type === 'substitution-group');
 
-  for (const event of subEvents) {
-    const side = event.side || '1';
-    const minute = event.minute || '0';
-    // Stable group ID: sub-{fixtureId}-{side}-{minute}-{eventId}
-    const stableId = `sub-${fixture.id}-${side}-${minute}-${event.eventId}`;
+  // Sort sub events by minute (numerically) to detect batch subs within +/- 1 minute
+  subEvents.sort((a, b) => Number(a.minute || 0) - Number(b.minute || 0));
 
-    if (!groups.has(stableId)) {
-      groups.set(stableId, {
-        eventId: stableId,
-        type: 'substitution',
-        minute: event.minute,
-        team: event.team || fixture.home,
-        side: side,
-        playersIn: [...event.playersIn],
-        playersOut: [...event.playersOut],
-        homeScore: event.homeScore || '',
-        awayScore: event.awayScore || ''
-      });
-    } else {
-      const existing = groups.get(stableId);
-      for (const p of event.playersIn) {
-        if (!existing.playersIn.includes(p)) existing.playersIn.push(p);
-      }
-      for (const p of event.playersOut) {
-        if (!existing.playersOut.includes(p)) existing.playersOut.push(p);
+  const processedEventIds = new Set();
+
+  for (let i = 0; i < subEvents.length; i++) {
+    const current = subEvents[i];
+    if (processedEventIds.has(current.eventId)) continue;
+
+    const side = current.side || '1';
+    const currentMin = Number(current.minute || 0);
+    const team = current.team || fixture.home;
+
+    // Collect batch subs within +/- 1 minute for the same team & side
+    const batchItems = [current];
+    processedEventIds.add(current.eventId);
+
+    for (let j = i + 1; j < subEvents.length; j++) {
+      const next = subEvents[j];
+      if (processedEventIds.has(next.eventId)) continue;
+      if ((next.side || '1') === side && (next.team || fixture.home) === team) {
+        const nextMin = Number(next.minute || 0);
+        if (Math.abs(nextMin - currentMin) <= 1) {
+          batchItems.push(next);
+          processedEventIds.add(next.eventId);
+        }
       }
     }
+
+    // Use earliest minute among batch items
+    let earliestMin = current.minute;
+    for (const item of batchItems) {
+      if (Number(item.minute || 0) < Number(earliestMin || 0)) {
+        earliestMin = item.minute;
+      }
+    }
+
+    // Aggregate players In and Out maintaining correspondence if possible
+    const allPlayersIn = [];
+    const allPlayersOut = [];
+    const underlyingIds = [];
+
+    for (const item of batchItems) {
+      underlyingIds.push(item.eventId);
+      for (const p of item.playersIn) {
+        if (!allPlayersIn.includes(p)) allPlayersIn.push(p);
+      }
+      for (const p of item.playersOut) {
+        if (!allPlayersOut.includes(p)) allPlayersOut.push(p);
+      }
+    }
+
+    const stableId = `sub-${fixture.id}-${side}-${earliestMin}-${underlyingIds.join('-')}`;
+
+    groups.set(stableId, {
+      eventId: stableId,
+      type: 'substitution',
+      minute: earliestMin,
+      team: team,
+      side: side,
+      playersIn: allPlayersIn,
+      playersOut: allPlayersOut,
+      homeScore: current.homeScore || '',
+      awayScore: current.awayScore || ''
+    });
   }
 
   return [...groups.values()];

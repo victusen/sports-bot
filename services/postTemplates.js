@@ -62,15 +62,16 @@ export function buildSubstitutionPost({
   playersIn,
   playersOut
 }) {
+  const hScore = homeScore !== '' ? homeScore : '0';
+  const aScore = awayScore !== '' ? awayScore : '0';
   const minText = formatMinute(minute);
   const inText = playersIn.length > 0 ? playersIn.map(p => cleanPlayerName(p)).join(', ') : 'None';
   const outText = playersOut.length > 0 ? playersOut.map(p => cleanPlayerName(p)).join(', ') : 'None';
 
   return (
-    `🚩 Subs: ${home} ${homeScore}-${awayScore} ${away}\n\n` +
-    `⬇️ Out: ${outText} ${minText}\n` +
-    `⬆️ In: ${inText}\n` +
-    `${team}\n\n` +
+    `🚩 Sub: ${home} ${hScore}-${aScore} ${away}\n\n` +
+    `⬆️ In: ${inText} ${minText}\n` +
+    `⬇️ Out: ${outText}\n\n` +
     `📱 Follow Player of the Match`
   );
 }
