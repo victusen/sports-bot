@@ -1,5 +1,6 @@
 import schedule from 'crondis';
 import { cleanTeamName } from './utils/teamNames.js';
+import { endpoints, flashscore } from './utils/config.js';
 
 import {
   getUCL,
