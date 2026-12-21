@@ -125,10 +125,13 @@ export function startLivePolling(fixture) {
           const matchedSub = substitutionGroups.find(s => s.eventId === post.eventId);
           const eventTeam = matchedGoal ? matchedGoal.team : (matchedSub ? matchedSub.team : '');
 
-          if (eventTeam && !isWatchedTeam(eventTeam, watchedTeams)) {
-            console.log(`[server log only - unwatched team event] Not sending to Facebook. Post string:\n${post.message}`);
-          } else {
+          const isWatched = eventTeam ? isWatchedTeam(eventTeam, watchedTeams) : true;
+
+          if (isWatched) {
+            console.log(`[server log - sending to facebook] Post string for watched team (${eventTeam || 'Match'}):\n${post.message}`);
             enqueuePost(post);
+          } else {
+            console.log(`[server log - unwatched team event] Not sending to Facebook. Post string:\n${post.message}`);
           }
         }
       }
