@@ -35,7 +35,10 @@ export function buildGoalPost({
 }) {
   const cleanedScorer = cleanPlayerName(scorer);
   const cleanedAssist = cleanPlayerName(assist);
-  const minText = formatMinute(minute);
+  const cleanMin = String(minute || '').replace(/'/g, '').trim();
+
+  const hScoreStr = homeScore !== '' ? homeScore : '0';
+  const aScoreStr = awayScore !== '' ? awayScore : '0';
 
   const scorerText = ownGoal
     ? `(Own goal) ${cleanedScorer}`
@@ -46,8 +49,8 @@ export function buildGoalPost({
     : '';
 
   return (
-    `🚩 Live: ${home} ${homeScore}-${awayScore} ${away}\n\n` +
-    `⚽ Goal: ${scorerText} ${minText}${assistLine}\n\n` +
+    `🚩 Live: ${home} ${hScoreStr}-${aScoreStr} ${away}\n\n` +
+    `⚽ Goal: ${scorerText} ${cleanMin}'${assistLine}\n\n` +
     `📱 Follow Player of the Match`
   );
 }
@@ -69,13 +72,13 @@ export function buildSubstitutionPost({
   const outText = playersOut.length > 0 ? playersOut.map(p => cleanPlayerName(p)).join(', ') : 'None';
 
   return (
-    `🚩 Sub: ${home} ${hScore}-${aScore} ${away}\n\n` +
-    `⬆️ In: ${inText} ${minText}\n` +
-    `⬇️ Out: ${outText}\n\n` +
+    `🚩 Live: ${home} ${hScore}-${aScore} ${away}\n\n` +
+    `⬆️ Out: ${outText} ${minText}\n` +
+    `⬇️ In: ${inText}\n\n` +
     `📱 Follow Player of the Match`
   );
 }
 
 export function buildLineupPost({ home, away }) {
-  return `🚩 Line ups for ${home} - ${away} are ready\n\nCheck @MatchCorner`;
+  return `🚩 Lineups for ${home} - ${away} are ready`;
 }

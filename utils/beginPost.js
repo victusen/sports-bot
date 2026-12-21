@@ -14,7 +14,7 @@ function buildKickoffPost(fixture) {
 }
 
 function buildLineupPost(fixture) {
-  return `🚩 Line ups for ${fixture.home} - ${fixture.away} are ready\n\nCheck @MatchCorner`;
+  return `🚩 Lineups for ${fixture.home} - ${fixture.away} are ready`;
 }
 
 export function scheduleKickoffPost(fixtures) {

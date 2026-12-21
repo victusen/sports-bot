@@ -24,7 +24,8 @@ export function buildPostsForEvents(
           minute: event.minute,
           scorer: event.scorer,
           assist: event.assist,
-          ownGoal: event.ownGoal
+          ownGoal: event.ownGoal,
+          scoringTeam: event.team
         })
       });
     }

@@ -18,14 +18,14 @@ export const filters = {
   watchedTeams: [
     'Juventus',
     'Arsenal',
-    'Brighton & Hove Albion',
-    'Manchester City',
+    'Brighton',
+    'Man City',
     'Liverpool',
     'Bournemouth',
     'Brentford',
     'Leeds United',
     'Chelsea',
-    'Manchester Utd',
+    'Man United',
     'Tottenham',
     'Fulham',
     'Barcelona',
@@ -37,10 +37,16 @@ export const filters = {
     'AS Roma',
     'Inter',
     'AC Milan',
+    'Napoli',
     'Como',
-    'Fenerbache',
+    'Bayern Munich',
+    'Dortmund',
+    'Fenerbahce',
     'Galatasaray',
-    'PSG'
+    'PSG',
+    'FC Porto',
+    'Nottingham',
+    'Coventry'
   ]
 };
 
