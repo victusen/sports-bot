@@ -1,8 +1,6 @@
 import schedule from 'crondis';
-import {
-  endpoints,
-  flashscore,
-} from './utils/config.js';
+import { cleanTeamName } from './utils/teamNames.js';
+
 import {
   getUCL,
   getEPL,
@@ -126,8 +124,8 @@ function parseFixtures(rawData) {
       league: currentLeague,
       id: fields.AA,
       kickoffUnix: Number(fields.AD || 0),
-      home: (fields.AE || fields.CX || '').trim(),
-      away: (fields.AF || '').trim(),
+      home: cleanTeamName((fields.AE || fields.CX || '').trim()),
+      away: cleanTeamName((fields.AF || '').trim()),
       homeScore: fields.AG ?? '',
       awayScore: fields.AH ?? ''
     };
