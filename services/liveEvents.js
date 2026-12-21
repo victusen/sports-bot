@@ -1,152 +1,183 @@
-function parseFields(record) {
-  const fields = {};
+export function parseEventEntries(record) {
+  const entries = [];
+  let currentEntry = {};
 
   for (const part of record.split('¬')) {
     const separator = part.indexOf('÷');
-
-    if (separator === -1) {
-      continue;
-    }
+    if (separator === -1) continue;
 
     const key = part.slice(0, separator);
     const value = part.slice(separator + 1);
 
-    // If key already exists, accumulate into an array or handle multiple values (e.g. IF, IK)
-    if (fields[key] !== undefined) {
-      if (Array.isArray(fields[key])) {
-        fields[key].push(value);
-      } else {
-        fields[key] = [fields[key], value];
-      }
+    // If III or new primary identifier appears and currentEntry already has IE/IK, flush it
+    if (key === 'III' && (currentEntry.IE || currentEntry.IK)) {
+      entries.push(currentEntry);
+      currentEntry = { III: value };
     } else {
-      fields[key] = value;
+      currentEntry[key] = value;
     }
   }
 
-  return fields;
-}
-
-function getMinute(fields) {
-  const ib = fields.IB || fields.IMIN;
-  return Array.isArray(ib) ? ib[0] : (ib || '');
-}
-
-function getEventId(fields) {
-  const iii = fields.III || fields.AA;
-  return Array.isArray(iii) ? iii[0] : (iii || '');
-}
-
-function getScore(fields, fallback) {
-  const inx = fields.INX;
-  const iox = fields.IOX;
-  return {
-    homeScore: Array.isArray(inx) ? inx[0] : (inx ?? fallback.homeScore ?? ''),
-    awayScore: Array.isArray(iox) ? iox[0] : (iox ?? fallback.awayScore ?? '')
-  };
-}
-
-function decodeTeamSide(iaValue, fixture) {
-  // IA === '1' -> Home team, IA === '2' -> Away team
-  if (iaValue === '1') {
-    return fixture.home;
+  if (Object.keys(currentEntry).length > 0) {
+    entries.push(currentEntry);
   }
-  if (iaValue === '2') {
-    return fixture.away;
-  }
-  return '';
+
+  return entries;
 }
 
 export function parseLiveEvents(rawData, fixture) {
   const events = [];
 
   for (const record of rawData.split('~')) {
-    const fields = parseFields(record);
-    const eventId = getEventId(fields);
-
-    if (!eventId) {
+    // 11. Ignore cancelled/disallowed records with fields ending in X (IIIX, IAX, etc.)
+    if (record.includes('IIIX') || record.includes('IEX') || record.includes('IKX') || record.includes('IFX')) {
       continue;
     }
 
-    const minute = getMinute(fields);
-    const score = getScore(fields, fixture);
+    // Parse all raw key-value pairs in order
+    const rawPairs = [];
+    for (const part of record.split('¬')) {
+      const separator = part.indexOf('÷');
+      if (separator === -1) continue;
+      rawPairs.push({
+        key: part.slice(0, separator),
+        value: part.slice(separator + 1)
+      });
+    }
 
-    // Check if there are multiple IK or IF fields (common in Flashscore substitution records)
-    const ikValues = Array.isArray(fields.IK) ? fields.IK : [fields.IK].filter(Boolean);
-    const ifValues = Array.isArray(fields.IF) ? fields.IF : [fields.IF].filter(Boolean);
-    const iaValue = Array.isArray(fields.IA) ? fields.IA[0] : fields.IA;
-    const teamName = decodeTeamSide(iaValue, fixture);
+    if (rawPairs.length === 0) continue;
 
-    // 1. Goal events
-    for (const ik of ikValues) {
-      if (ik && ik.toLowerCase().includes('goal')) {
-        const ownGoal =
-          ik.toLowerCase().includes('own goal') ||
-          (fields.ICT && String(fields.ICT).toLowerCase().includes('own goal'));
+    // Build ordered list of sub-objects/items based on repeating keys or parse sub-segments
+    // Flashscore multi-entity records repeat IE, IF, IK, IM, IU within the same III record
+    let eventId = '';
+    let iaValue = '';
+    let minute = '';
+    let inx = '';
+    let iox = '';
+    let ict = '';
 
-        const scorer = ifValues[0] || '';
-        const assist = fields.ASSIST || ''; // never use IA as assist
+    const subItems = [];
+    let currentSub = {};
 
-        events.push({
-          eventId,
-          type: 'goal',
-          minute,
-          scorer,
-          assist,
-          ownGoal,
-          team: teamName || '',
-          homeScore: score.homeScore,
-          awayScore: score.awayScore,
-          rawFields: fields
-        });
+    for (const pair of rawPairs) {
+      if (pair.key === 'III') {
+        if (Object.keys(currentSub).length > 0) {
+          subItems.push(currentSub);
+          currentSub = {};
+        }
+        eventId = pair.value;
+      } else if (pair.key === 'IA') {
+        iaValue = pair.value;
+      } else if (pair.key === 'IB' || pair.key === 'IMIN') {
+        minute = pair.value;
+      } else if (pair.key === 'INX') {
+        inx = pair.value;
+      } else if (pair.key === 'IOX') {
+        iox = pair.value;
+      } else if (pair.key === 'ICT') {
+        ict = pair.value;
+      }
+
+      // When IE or IK appears, it often starts a new sub-entity (Scorer, Assist, etc.) within the same record
+      if ((pair.key === 'IE' || pair.key === 'IK') && currentSub[pair.key] !== undefined) {
+        subItems.push(currentSub);
+        currentSub = { [pair.key]: pair.value };
+      } else {
+        currentSub[pair.key] = pair.value;
+      }
+    }
+    if (Object.keys(currentSub).length > 0) {
+      subItems.push(currentSub);
+    }
+
+    if (!eventId) continue;
+
+    const scoringTeamSide = iaValue === '1' ? fixture.home : (iaValue === '2' ? fixture.away : '');
+    const homeScore = inx !== '' ? inx : (fixture.homeScore ?? '');
+    const awayScore = iox !== '' ? iox : (fixture.awayScore ?? '');
+
+    // Check for goal items (IE = 3 and IK = Goal, or IE = 10 and IK = Penalty)
+    let goalItem = null;
+    let assistItem = null;
+
+    for (const item of subItems) {
+      const ie = String(item.IE || '');
+      const ik = String(item.IK || '').toLowerCase();
+
+      if ((ie === '3' && ik.includes('goal')) || (ie === '10' && ik.includes('penalty'))) {
+        goalItem = item;
+      } else if (ie === '8' && ik.includes('assistance')) {
+        assistItem = item;
       }
     }
 
-    // 2. Substitution events (Flashscore often packs Out and In in one record with multiple IF and IK)
-    const subOutIndices = [];
-    const subInIndices = [];
+    // Also check general IK if IE wasn't strictly 3/8/10
+    if (!goalItem) {
+      for (const item of subItems) {
+        const ik = String(item.IK || '').toLowerCase();
+        if ((ik.includes('goal') || ik === 'penalty') && !ik.includes('awarded') && !ik.includes('missed')) {
+          goalItem = item;
+        } else if (ik.includes('assistance')) {
+          assistItem = item;
+        }
+      }
+    }
 
-    ikValues.forEach((ik, idx) => {
-      if (ik === 'Substitution - Out') subOutIndices.push(idx);
-      if (ik === 'Substitution - In') subInIndices.push(idx);
-    });
+    if (goalItem) {
+      const ikVal = String(goalItem.IK || '').toLowerCase();
+      const ownGoal = ikVal.includes('own goal') || ict.toLowerCase().includes('own goal');
 
-    if (subOutIndices.length > 0 || subInIndices.length > 0 || ikValues.some(ik => ik && ik.toLowerCase().includes('substitution'))) {
-      const playersOut = [];
-      const playersIn = [];
+      const scorer = goalItem.IF || '';
+      const scorerId = goalItem.IM || '';
+      const assist = assistItem ? (assistItem.IF || '') : '';
+      const assistId = assistItem ? (assistItem.IM || '') : '';
 
-      subOutIndices.forEach(idx => {
-        if (ifValues[idx]) playersOut.push(ifValues[idx]);
+      events.push({
+        eventId,
+        type: 'goal',
+        teamSide: iaValue || '1',
+        scoringTeam: scoringTeamSide,
+        minute: minute.replace(/'/g, ''),
+        scorer,
+        scorerId,
+        assist,
+        assistId,
+        homeScore,
+        awayScore,
+        ownGoal
       });
-      subInIndices.forEach(idx => {
-        if (ifValues[idx]) playersIn.push(ifValues[idx]);
-      });
+      continue;
+    }
 
-      // Fallback if structured indices weren't matched precisely but IK mentions substitution
-      if (playersOut.length === 0 && playersIn.length === 0 && ifValues.length >= 2) {
-        playersOut.push(ifValues[0]);
-        playersIn.push(ifValues[1]);
-      } else if (playersOut.length === 0 && playersIn.length === 0 && ifValues.length === 1) {
-        if (ikValues.some(ik => ik === 'Substitution - In')) {
-          playersIn.push(ifValues[0]);
-        } else {
-          playersOut.push(ifValues[0]);
+    // 2. Substitution events
+    const subOutItems = subItems.filter(i => i.IK === 'Substitution - Out' || (i.IK && i.IK.toLowerCase().includes('substitution') && i.IE === '12'));
+    const subInItems = subItems.filter(i => i.IK === 'Substitution - In' || (i.IK && i.IK.toLowerCase().includes('substitution') && i.IE === '11'));
+
+    if (subOutItems.length > 0 || subInItems.length > 0 || subItems.some(i => i.IK && i.IK.toLowerCase().includes('substitution'))) {
+      const playersOut = subOutItems.map(i => i.IF).filter(Boolean);
+      const playersIn = subInItems.map(i => i.IF).filter(Boolean);
+
+      if (playersOut.length === 0 && playersIn.length === 0) {
+        const ifVals = subItems.map(i => i.IF).filter(Boolean);
+        if (ifVals.length >= 2) {
+          playersOut.push(ifVals[0]);
+          playersIn.push(ifVals[1]);
+        } else if (ifVals.length === 1) {
+          playersIn.push(ifVals[0]);
         }
       }
 
-      if (playersOut.length > 0 || playersIn.length > 0) {
-        events.push({
-          eventId,
-          type: 'substitution-group',
-          minute,
-          team: teamName || fixture.home,
-          side: iaValue || '1',
-          playersIn,
-          playersOut,
-          homeScore: score.homeScore,
-          awayScore: score.awayScore,
-          rawFields: fields
-        });
-      }
+      events.push({
+        eventId,
+        type: 'substitution-group',
+        minute: minute.replace(/'/g, ''),
+        team: scoringTeamSide || fixture.home,
+        side: iaValue || '1',
+        playersIn,
+        playersOut,
+        homeScore,
+        awayScore
+      });
     }
   }
 
@@ -155,12 +186,9 @@ export function parseLiveEvents(rawData, fixture) {
 
 export function groupSubstitutions(events, fixture) {
   const groups = new Map();
-
   const subEvents = events.filter(e => e.type === 'substitution-group');
 
-  // Sort sub events by minute (numerically) to detect batch subs within +/- 1 minute
   subEvents.sort((a, b) => Number(a.minute || 0) - Number(b.minute || 0));
-
   const processedEventIds = new Set();
 
   for (let i = 0; i < subEvents.length; i++) {
@@ -171,14 +199,14 @@ export function groupSubstitutions(events, fixture) {
     const currentMin = Number(current.minute || 0);
     const team = current.team || fixture.home;
 
-    // Collect batch subs within +/- 1 minute for the same team & side
     const batchItems = [current];
     processedEventIds.add(current.eventId);
 
     for (let j = i + 1; j < subEvents.length; j++) {
       const next = subEvents[j];
       if (processedEventIds.has(next.eventId)) continue;
-      if ((next.side || '1') === side && (next.team || fixture.home) === team) {
+      const sameSide = (next.side || '1') === side || (next.team || fixture.home) === team;
+      if (sameSide) {
         const nextMin = Number(next.minute || 0);
         if (Math.abs(nextMin - currentMin) <= 1) {
           batchItems.push(next);
@@ -187,7 +215,6 @@ export function groupSubstitutions(events, fixture) {
       }
     }
 
-    // Use earliest minute among batch items
     let earliestMin = current.minute;
     for (const item of batchItems) {
       if (Number(item.minute || 0) < Number(earliestMin || 0)) {
@@ -195,13 +222,10 @@ export function groupSubstitutions(events, fixture) {
       }
     }
 
-    // Aggregate players In and Out maintaining correspondence if possible
     const allPlayersIn = [];
     const allPlayersOut = [];
-    const underlyingIds = [];
 
     for (const item of batchItems) {
-      underlyingIds.push(item.eventId);
       for (const p of item.playersIn) {
         if (!allPlayersIn.includes(p)) allPlayersIn.push(p);
       }
@@ -210,7 +234,7 @@ export function groupSubstitutions(events, fixture) {
       }
     }
 
-    const stableId = `sub-${fixture.id}-${side}-${earliestMin}-${underlyingIds.join('-')}`;
+    const stableId = `sub-group-${fixture.id}-${side}-${team}-${earliestMin}`;
 
     groups.set(stableId, {
       eventId: stableId,
@@ -233,7 +257,21 @@ export function parseMatchStatus(rawData) {
   const periods = [];
 
   for (const record of rawData.split('~')) {
-    const fields = parseFields(record);
+    const rawPairs = [];
+    for (const part of record.split('¬')) {
+      const separator = part.indexOf('÷');
+      if (separator === -1) continue;
+      rawPairs.push({
+        key: part.slice(0, separator),
+        value: part.slice(separator + 1)
+      });
+    }
+
+    const fields = {};
+    for (const p of rawPairs) {
+      fields[p.key] = p.value;
+    }
+
     const ac = fields.AC;
     if (ac) {
       periods.push({
@@ -243,7 +281,6 @@ export function parseMatchStatus(rawData) {
       });
     }
 
-    // Check status indicators
     const statusText = JSON.stringify(fields).toLowerCase();
     if (statusText.includes('finished') || statusText.includes('ft')) {
       status = 'finished';
@@ -256,7 +293,6 @@ export function parseMatchStatus(rawData) {
     }
   }
 
-  // If we found AC records
   if (periods.length > 0) {
     const has2ndHalf = periods.some(p => p.name.toLowerCase().includes('2nd half') || p.name === '2');
     const has1stHalf = periods.some(p => p.name.toLowerCase().includes('1st half') || p.name === '1');
