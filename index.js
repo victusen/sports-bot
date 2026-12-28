@@ -9,6 +9,7 @@ import {
   getLaliga,
   getWatchedFixtures
 } from './utils/filterleague.js';
+import { postTodaysGamesSummary } from './utils/todaysSummary.js';
 import http from 'node:http';
 import dotenv from "dotenv"; 
 import {
@@ -185,8 +186,11 @@ async function main() {
       todaysWatchedFixtures
     );
 
+    // Post all today's games summary to Facebook (all leagues, all fixtures, with country flags and UCL stars)
+    postTodaysGamesSummary(fixtures);
+
     console.log(
-      `[server] Watched fixtures collected: ` +
+      `[server] Watched fixtures collected: ` + +
       `${todaysWatchedFixtures.length}`
     );
 

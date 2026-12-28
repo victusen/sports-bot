@@ -44,13 +44,15 @@ export function buildGoalPost({
     ? `(Own goal) ${cleanedScorer}`
     : cleanedScorer;
 
+  const minFormatted = cleanMin ? `(${cleanMin}')` : '';
+
   const assistLine = cleanedAssist
     ? `\n🎯 Assist: ${cleanedAssist}`
     : '';
 
   return (
     `🚩 Live: ${home} ${hScoreStr}-${aScoreStr} ${away}\n\n` +
-    `⚽ Goal: ${scorerText} ${cleanMin}'${assistLine}\n\n` +
+    `⚽ Goal: ${scorerText} ${minFormatted}${assistLine}\n\n` +
     `📱 Follow Player of the Match`
   );
 }
@@ -70,11 +72,13 @@ export function buildSubstitutionPost({
   const minText = formatMinute(minute);
   const inText = playersIn.length > 0 ? playersIn.map(p => cleanPlayerName(p)).join(', ') : 'None';
   const outText = playersOut.length > 0 ? playersOut.map(p => cleanPlayerName(p)).join(', ') : 'None';
+  const teamLine = team ? `🔄 Team: ${team}\n\n` : '';
 
   return (
     `🚩 Live: ${home} ${hScore}-${aScore} ${away}\n\n` +
     `⬆️ Out: ${outText} ${minText}\n` +
-    `⬇️ In: ${inText}\n\n` +
+    `⬇️ In: ${inText}\n` +
+    teamLine +
     `📱 Follow Player of the Match`
   );
 }

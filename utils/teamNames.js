@@ -51,8 +51,12 @@ export function cleanTeamName(name) {
     return trimmed;
   }
 
-  // 3. General acronym / abbreviation stripping anywhere in the multi-word club name
+  // 3. Filter out numbers (e.g. "1907 Como", "Como 1907") and acronyms/abbreviations anywhere in multi-word names
   const filteredWords = words.filter(word => {
+    // If the word contains numbers, take it off
+    if (/\d/.test(word)) {
+      return false;
+    }
     if (isAbbrevOrAcronym(word)) {
       return false; // strip away any acronym/abbreviation token found in the name
     }
