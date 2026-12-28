@@ -83,6 +83,12 @@ export function buildSubstitutionPost({
   );
 }
 
+export function buildFullTimePost({ home, away, homeScore, awayScore }) {
+  const hScore = homeScore !== '' ? homeScore : '0';
+  const aScore = awayScore !== '' ? awayScore : '0';
+  return `🚩 FT: ${home} ${hScore}-${aScore} ${away}\n\n📱 Follow Player of the Match`;
+}
+
 export function buildLineupPost({ home, away }) {
   return `🚩 Lineups for ${home} - ${away} are ready`;
 }

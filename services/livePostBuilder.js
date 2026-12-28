@@ -1,6 +1,7 @@
 import {
   buildGoalPost,
-  buildSubstitutionPost
+  buildSubstitutionPost,
+  buildFullTimePost
 } from './postTemplates.js';
 
 export function buildPostsForEvents(
@@ -54,4 +55,19 @@ export function buildPostsForSubstitutions(
       playersOut: group.playersOut
     })
   }));
+}
+
+export function buildFullTimeEventPost(fixture, score) {
+  const stableId = `ft-${fixture.id}`;
+  return {
+    eventId: stableId,
+    type: 'fulltime',
+    fixtureId: fixture.id,
+    message: buildFullTimePost({
+      home: fixture.home,
+      away: fixture.away,
+      homeScore: score.homeScore,
+      awayScore: score.awayScore
+    })
+  };
 }
