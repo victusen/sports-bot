@@ -1,4 +1,15 @@
 import { enqueuePost } from '../services/postQueue.js';
+import { filters } from './config.js';
+
+function isYouthFixture(fixture) {
+  const text = `${fixture.league} ${fixture.home} ${fixture.away}`;
+  return filters.excludeYouth && filters.youthPattern.test(text);
+}
+
+function isWomenFixture(fixture) {
+  const text = `${fixture.league} ${fixture.home} ${fixture.away}`;
+  return filters.excludeWomen && filters.womenPattern.test(text);
+}
 
 function getLeaguePriority(leagueName) {
   const norm = leagueName.toUpperCase();
@@ -43,9 +54,17 @@ export function postTodaysGamesSummary(fixtures) {
     return;
   }
 
+  // Filter out youth (U17, U19, U21, U23) and women games
+  const validFixtures = fixtures.filter(f => !isYouthFixture(f) && !isWomenFixture(f));
+
+  if (validFixtures.length === 0) {
+    console.log('[daily summary] No valid fixtures remaining after filtering youth and women games.');
+    return;
+  }
+
   // Group fixtures by league
   const leagueMap = new Map();
-  for (const f of fixtures) {
+  for (const f of validFixtures) {
     const league = f.league || 'Other Leagues';
     if (!leagueMap.has(league)) {
       leagueMap.set(league, []);
