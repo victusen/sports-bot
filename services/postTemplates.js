@@ -72,7 +72,7 @@ export function buildSubstitutionPost({
   const minText = formatMinute(minute);
   const inText = playersIn.length > 0 ? playersIn.map(p => cleanPlayerName(p)).join(', ') : 'None';
   const outText = playersOut.length > 0 ? playersOut.map(p => cleanPlayerName(p)).join(', ') : 'None';
-  const teamLine = team ? `🔄 Team: ${team}\n\n` : '';
+  const teamLine = team ? `${team}\n\n` : '';
 
   return (
     `🚩 Live: ${home} ${hScore}-${aScore} ${away}\n\n` +

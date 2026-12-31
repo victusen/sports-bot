@@ -7,7 +7,8 @@ import {
   getEPL,
   getSerieA,
   getLaliga,
-  getWatchedFixtures
+  getWatchedFixtures,
+  isMenAllowedFixture
 } from './utils/filterleague.js';
 import { postTodaysGamesSummary } from './utils/todaysSummary.js';
 import http from 'node:http';
@@ -126,8 +127,8 @@ function parseFixtures(rawData) {
       league: currentLeague,
       id: fields.AA,
       kickoffUnix: Number(fields.AD || 0),
-      home: cleanTeamName((fields.AE || fields.CX || '').trim()),
-      away: cleanTeamName((fields.AF || '').trim()),
+      home: (fields.AE || fields.CX || '').trim(),
+      away: (fields.AF || '').trim(),
       homeScore: fields.AG ?? '',
       awayScore: fields.AH ?? ''
     };
@@ -178,32 +179,37 @@ async function main() {
     getSerieA(fixtures);
     getLaliga(fixtures);
 
-    // Collect fixtures involving watched teams.
-    const todaysWatchedFixtures = [];
+    // Create allowedMorningFixtures using isMenAllowedFixture
+    const allowedMorningFixtures = fixtures.filter(isMenAllowedFixture);
 
-    getWatchedFixtures(
-      fixtures,
-      todaysWatchedFixtures
-    );
+    // Pass allowedMorningFixtures to postTodaysGamesSummary()
+    postTodaysGamesSummary(allowedMorningFixtures);
 
-    // Post all today's games summary to Facebook (all leagues, all fixtures, with country flags and UCL stars)
-    postTodaysGamesSummary(fixtures);
+    // Create watchedFixtures separately by checking whether either the exact Flashscore home or away name appears in filters.watchedTeams.
+    const watchedFixtures = fixtures.filter(fixture => {
+      const watchedTeams = filters.watchedTeams || [];
+      const homeNorm = String(fixture.home || '').trim();
+      const awayNorm = String(fixture.away || '').trim();
+      return watchedTeams.some(t => 
+        t.trim().toLowerCase() === homeNorm.toLowerCase() ||
+        t.trim().toLowerCase() === awayNorm.toLowerCase()
+      );
+    });
 
     console.log(
-      `[server] Watched fixtures collected: ` + +
-      `${todaysWatchedFixtures.length}`
+      `[server] Watched fixtures collected: ${watchedFixtures.length}`
     );
 
     console.log(
       '[server] Watched fixtures:',
-      todaysWatchedFixtures
+      watchedFixtures
     );
 
     const now = Date.now();
     const notStarted = [];
     const alreadyLiveOrFinished = [];
 
-    for (const fixture of todaysWatchedFixtures) {
+    for (const fixture of watchedFixtures) {
       const kickoffMs = fixture.kickoffUnix * 1000;
       // If kickoff time has passed or match is live/finished (approx kickoffMs <= now)
       if (kickoffMs <= now) {
@@ -224,7 +230,7 @@ async function main() {
     // Schedule upcoming kickoff & lineup posts for future fixtures
     scheduleKickoffPost(notStarted);
 
-    return todaysWatchedFixtures;
+    return watchedFixtures;
   } catch (error) {
     console.error('[server error]', error.message);
   }

@@ -1,10 +1,32 @@
-import { filters } from './config.js';
+import { filters, allowedLeagues } from './config.js';
 
 function normalize(value) {
   return String(value || '')
     .trim()
     .replace(/\s+/g, ' ')
     .toUpperCase();
+}
+
+export function isAllowedLeague(leagueName) {
+  const normLeague = normalize(leagueName);
+  return allowedLeagues.some(prefix => normLeague.startsWith(prefix));
+}
+
+export function isMenAllowedFixture(fixture) {
+  if (!fixture || !fixture.league || !fixture.home || !fixture.away) {
+    return false;
+  }
+  if (!isAllowedLeague(fixture.league)) {
+    return false;
+  }
+  const combinedText = `${fixture.league} ${fixture.home} ${fixture.away}`;
+  if (filters.excludeYouth && filters.youthPattern.test(combinedText)) {
+    return false;
+  }
+  if (filters.excludeWomen && filters.womenPattern.test(combinedText)) {
+    return false;
+  }
+  return true;
 }
 
 function isYouthFixture(fixture) {

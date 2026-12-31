@@ -1,5 +1,6 @@
 import { enqueuePost } from '../services/postQueue.js';
 import { filters } from './config.js';
+import { isAllowedLeague } from './filterleague.js';
 
 function isYouthFixture(fixture) {
   const text = `${fixture.league} ${fixture.home} ${fixture.away}`;
@@ -57,14 +58,26 @@ export function postTodaysGamesSummary(fixtures) {
   // Filter out youth (U17, U19, U21, U23) and women games
   const validFixtures = fixtures.filter(f => !isYouthFixture(f) && !isWomenFixture(f));
 
-  if (validFixtures.length === 0) {
-    console.log('[daily summary] No valid fixtures remaining after filtering youth and women games.');
+  // Filter: Keep only allowed top leagues/cups OR fixtures involving watched teams
+  const watchedTeamsNorm = (filters.watchedTeams || []).map(t => t.trim().toLowerCase());
+
+  const summaryFixtures = validFixtures.filter(f => {
+    const leagueAllowed = isAllowedLeague(f.league);
+    const homeNorm = String(f.home || '').trim().toLowerCase();
+    const awayNorm = String(f.away || '').trim().toLowerCase();
+    const involvesWatchedTeam = watchedTeamsNorm.includes(homeNorm) || watchedTeamsNorm.includes(awayNorm);
+
+    return leagueAllowed || involvesWatchedTeam;
+  });
+
+  if (summaryFixtures.length === 0) {
+    console.log('[daily summary] No fixtures matching allowed top leagues or watched teams. Keeping today clean (no summary posted).');
     return;
   }
 
   // Group fixtures by league
   const leagueMap = new Map();
-  for (const f of validFixtures) {
+  for (const f of summaryFixtures) {
     const league = f.league || 'Other Leagues';
     if (!leagueMap.has(league)) {
       leagueMap.set(league, []);

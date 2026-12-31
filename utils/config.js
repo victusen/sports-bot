@@ -4,8 +4,12 @@ export const allowedLeagues = [
   'ITALY: SERIE A',
   'GERMANY: BUNDESLIGA',
   'FRANCE: LIGUE 1',
-  'NIGERIA: NPFL',
-  'WORLD: WORLD CUP'
+  'EUROPE: UEFA CHAMPIONS LEAGUE',
+  'EUROPE: UEFA EUROPA LEAGUE',
+  'EUROPE: UEFA CONFERENCE LEAGUE',
+  'ENGLAND: FA CUP',
+  'ENGLAND: EFL CUP',
+  'ENGLAND: COMMUNITY SHIELD'
 ];
 
 export const filters = {
@@ -23,7 +27,7 @@ export const filters = {
     'Liverpool',
     'Bournemouth',
     'Brentford',
-    'Leeds United',
+    'Leeds',
     'Chelsea',
     'Man United',
     'Tottenham',
