@@ -47,7 +47,7 @@ export function buildGoalPost({
   const minFormatted = cleanMin ? `(${cleanMin}')` : '';
 
   const assistLine = cleanedAssist
-    ? `\n🎯 Assist: ${cleanedAssist}`
+    ? `\n🎯 ${cleanedAssist}`
     : '';
 
   return (

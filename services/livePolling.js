@@ -43,7 +43,7 @@ export function startLivePolling(fixture) {
 
       // Parse match status and periods
       const statusResult = parseMatchStatus(rawData);
-      console.log(`[live status] ${fixture.home} vs ${fixture.away} (Id=${fixture.id}) -> Detected status: ${statusResult.status} [Poll ${pollCount}]`);
+      console.log(`[live status] ${fixture.home} vs ${fixture.away} (Id=${fixture.id}) -> Detected status: ${statusResult.status}, Periods: ${JSON.stringify(statusResult.periods)} [Poll ${pollCount}]`);
 
       // Always check for postponed or cancelled games regardless of poll count
       if (['postponed', 'cancelled'].includes(statusResult.status)) {
@@ -52,33 +52,17 @@ export function startLivePolling(fixture) {
         return;
       }
 
-      // Check for finished status on poll count >= 15 (or earlier if finished/max reached)
-      if (pollCount >= 15 || statusResult.status === 'finished') {
-        if (statusResult.status === 'finished' && !sentFullTime) {
-          sentFullTime = true;
-          console.log(`[fulltime post] Match is finished at poll ${pollCount}: ${fixture.home} vs ${fixture.away} (${fixture.id}). Enqueuing FT post.`);
-          
-          const ftPost = buildFullTimeEventPost(fixture, liveScore);
-          console.log(`[server log - sending fulltime post to facebook]:\n${ftPost.message}`);
-          enqueuePost(ftPost);
+      // Only from poll 14 upwards, check if Flashscore has given their exact fulltime pattern (statusResult.status === 'finished')
+      if (pollCount >= 14 && statusResult.status === 'finished' && !sentFullTime) {
+        sentFullTime = true;
+        console.log(`[fulltime post] Match is finished at poll ${pollCount}: ${fixture.home} vs ${fixture.away} (${fixture.id}). Enqueuing FT post.`);
+        
+        const ftPost = buildFullTimeEventPost(fixture, liveScore);
+        console.log(`[server log - sending fulltime post to facebook]:\n${ftPost.message}`);
+        enqueuePost(ftPost);
 
-          if (timer) clearInterval(timer);
-          return;
-        }
-      }
-
-      if (pollCount >= 13 && pollCount <= 25) {
-        if (['finished'].includes(statusResult.status) && !sentFullTime) {
-          sentFullTime = true;
-          console.log(`[fulltime post] Match is finished at poll ${pollCount}: ${fixture.home} vs ${fixture.away} (${fixture.id}). Enqueuing FT post.`);
-
-          const ftPost = buildFullTimeEventPost(fixture, liveScore);
-          console.log(`[server log - sending fulltime post to facebook]:\n${ftPost.message}`);
-          enqueuePost(ftPost);
-
-          if (timer) clearInterval(timer);
-          return;
-        }
+        if (timer) clearInterval(timer);
+        return;
       }
 
       const events = parseLiveEvents(
